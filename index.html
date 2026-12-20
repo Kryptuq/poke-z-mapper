@@ -9,11 +9,11 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:light dark;
+:root{color-scheme:dark;
   --bg:light-dark(#fbfbf2,#0d1c24);--panel:light-dark(#ffffff,#12252f);--ink:light-dark(#13242e,#e8eef0);
   --muted:light-dark(#56656d,#9db0b8);--line:light-dark(#e3e3d6,#24404d);--sea:light-dark(#bfe3ee,#173847);
   --mag:light-dark(#d6127e,#ff4fa8);--brown:light-dark(#a8551b,#e8955a);--soft:light-dark(#f3f1e4,#183140)}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Overpass,system-ui,sans-serif;overflow:hidden}
@@ -32,11 +32,11 @@ button,input{font:inherit;color:inherit}
 .stage img{display:block;image-rendering:pixelated;-webkit-user-drag:none}
 .stage svg{position:absolute;inset:0;overflow:visible}
 .tools{position:absolute;right:12px;top:12px;display:flex;flex-direction:column;gap:6px;z-index:3}
-.tools button{width:44px;height:44px;border-radius:10px;border:0;background:#fbfbf2;color:#13242e;font-weight:800;font-size:20px;box-shadow:0 2px 8px #0005;cursor:pointer}
+.tools button{width:44px;height:44px;border-radius:10px;border:1px solid #2c4a58;background:#12252f;color:#e8eef0;font-weight:800;font-size:20px;box-shadow:0 2px 8px #0005;cursor:pointer}
 .tools button.on{background:#d6127e;color:#fff}
 .tools .txt{font-size:12px}
-.tip{position:absolute;pointer-events:none;background:#13242e;color:#fff;padding:4px 9px;border-radius:6px;font-size:14px;font-weight:600;white-space:nowrap;z-index:4;display:none}
-.key{position:absolute;left:12px;bottom:12px;background:#fbfbf2ee;color:#13242e;border-radius:10px;padding:7px 12px;font-size:13px;display:none;gap:14px;z-index:3;box-shadow:0 2px 8px #0004}
+.tip{position:absolute;pointer-events:none;background:#000c;color:#fff;padding:4px 9px;border-radius:6px;font-size:14px;font-weight:600;white-space:nowrap;z-index:4;display:none}
+.key{position:absolute;left:12px;bottom:12px;background:#12252fee;color:#e8eef0;border-radius:10px;padding:7px 12px;font-size:13px;display:none;gap:14px;z-index:3;box-shadow:0 2px 8px #0004}
 .key.show{display:flex;flex-wrap:wrap}
 .key i{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:5px;vertical-align:-1px}
 .hit{fill:transparent;stroke:transparent;cursor:pointer}
@@ -85,10 +85,21 @@ h1{font-size:32px;line-height:1.05;font-weight:800;margin:0}
 .chips button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .count{font-size:13px;color:var(--muted);padding:0 14px 4px}
 .scroll{flex:1;overflow:auto;min-height:0}
+.sp{width:40px;height:40px;flex:none;display:grid;place-items:center}
+.sp img{width:100%;height:100%;object-fit:contain;image-rendering:pixelated}
+.sp b{display:none;width:34px;height:34px;border-radius:50%;place-items:center;font-size:11px;font-weight:800;color:#fff;background:#6f8791}
+.sp.none img{display:none}.sp.none b{display:grid}
+.dh{display:flex;gap:12px;align-items:center}
+.dh .sp{width:72px;height:72px;background:var(--soft);border-radius:12px}.dh .sp b{width:56px;height:56px;font-size:16px}
+.mon .sp{width:26px;height:26px;display:inline-grid;vertical-align:middle;margin:-4px 2px -4px -4px}.mon .sp b{width:22px;height:22px;font-size:8px}
+.pnav{display:flex;gap:4px;margin-top:10px}
+.pnav a{min-height:36px;display:flex;align-items:center;padding:0 14px;border-radius:99px;font-weight:700;font-size:14px;text-decoration:none;color:var(--ink);background:var(--soft)}
+.pnav a[aria-current]{background:var(--ink);color:var(--bg)}
 </style>
 <aside>
   <div class="head">
     <h1>Pokémon Z Mapper</h1>
+    <nav class="pnav"><a href="index.html" aria-current="page">Map</a><a href="pokedex.html">Pokédex</a></nav>
     <p class="sub">Search a Pokémon to see where it lives, or click a place on the map. Data from the <a href="https://pokemonzfangame.com/category/pokemon-locations/" target="_blank" rel="noopener">pokemonzfangame.com location guides</a>.</p>
   </div>
   <div class="tabs" role="tablist">
@@ -116,6 +127,7 @@ h1{font-size:32px;line-height:1.05;font-weight:800;margin:0}
 #detail .kick{font-size:13px;color:var(--muted);font-weight:600;padding-right:44px}
 #detail .how{margin:6px 0 0;padding:8px 12px;border-left:4px solid var(--mag);background:var(--soft);border-radius:0 8px 8px 0;font-size:15px}
 #detail .note{font-size:14px;color:var(--muted);margin:6px 0 0}
+#detail .note a{color:var(--mag);font-weight:700}
 .x{position:absolute;right:10px;top:10px;width:40px;height:40px;border-radius:50%;border:0;background:var(--soft);font-size:20px;cursor:pointer}
 .spots{display:flex;flex-wrap:wrap;gap:6px}
 .spot{display:inline-flex;align-items:center;gap:6px;min-height:36px;border:0;border-radius:99px;padding:4px 12px 4px 6px;background:var(--soft);cursor:pointer;font-size:14px;font-weight:600;text-align:left}
@@ -152,6 +164,8 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt
 const NS = 'http://www.w3.org/2000/svg';
 const KIND = {wild:'Wild', trade:'Trade', evolve:'Evo item', breed:'Breed', fossil:'Fossil', event:'Event'};
 const METHODS = [['all','All'],['wild','Wild'],['trade','Trade'],['evolve','Evolve'],['breed','Breed'],['fossil','Fossil'],['event','Event / gift'],['postgame','Post-game']];
+const sprite = n => `<span class="sp"><img src="sprites/${n}.png" alt="" loading="lazy"><b>${n}</b></span>`;
+document.addEventListener('error', ev => { const i = ev.target; if (i.tagName === 'IMG' && i.parentNode.classList.contains('sp')) i.parentNode.classList.add('none'); }, true);
 const titleCase = s => s.replace(/\b[a-z]/g, c => c.toUpperCase());
 
 let D, P = {}, M = {}, kids = {}, tab = 'mon', gen = 'all', meth = 'all', sel = null;
@@ -282,10 +296,11 @@ function whereText(m){
 function showMon(m){
   const anc = ancestors(m), A = m.spots.map(s => s.p), B = [];
   let h = `<button class="x" data-go="" aria-label="Close">×</button>
-    <div class="kick">#${String(m.n).padStart(3,'0')} · ${m.gen === 'Fakemon' ? 'New Fakemon' : 'Gen ' + m.gen}</div>
-    <h2>${esc(m.name)}</h2>
+    <div class="dh">${sprite(m.n)}<div><div class="kick">#${String(m.n).padStart(3,'0')} · ${m.gen === 'Fakemon' ? 'New Fakemon' : 'Gen ' + m.gen}</div>
+    <h2>${esc(m.name)}</h2></div></div>
     <p class="how">${esc(m.how)}</p>`;
   if (m.note) h += `<p class="note">Legendary guide: ${esc(m.note)}</p>`;
+  h += `<p class="note"><a href="pokedex.html#pokemon-${m.n}">Types, stats and abilities in the Pokédex →</a></p>`;
   if (m.spots.length || m.unplaced.length){
     h += `<h3>Where to find it</h3><div class="spots">${m.spots.map(s => spotBtn(s)).join('')}${m.unplaced.map(offBtn).join('')}</div>`;
   }
@@ -309,7 +324,7 @@ function showMon(m){
   const box = highlight(A, B, false);
   if (box) fitBox(...box, 2.2);
 }
-const monChip = m => `<button class="mon" data-go="pokemon-${m.n}"><small>#${m.n}</small>${esc(m.name)}</button>`;
+const monChip = m => `<button class="mon" data-go="pokemon-${m.n}">${sprite(m.n)}<small>#${m.n}</small>${esc(m.name)}</button>`;
 function showPlace(p){
   const here = D.byPlace[p.id] || [];
   const groups = {};
@@ -354,7 +369,7 @@ function renderList(){
       (!q || m.name.toLowerCase().includes(q) || String(m.n) === q.replace(/^#?0*/, '')));
     $('count').textContent = `${rows.length} of ${D.pokemon.length} Pokémon`;
     L.innerHTML = rows.map(m => { const w = whereText(m);
-      return `<button class="row1${sel === 'pokemon-' + m.n ? ' on' : ''}" data-go="pokemon-${m.n}"><span class="no">#${String(m.n).padStart(3,'0')}</span><span class="nm1">${esc(m.name)}</span><span class="where${w ? '' : ' none'}">${esc(w || 'no place given')}</span></button>`; }).join('') + foot();
+      return `<button class="row1${sel === 'pokemon-' + m.n ? ' on' : ''}" data-go="pokemon-${m.n}">${sprite(m.n)}<span class="no">#${String(m.n).padStart(3,'0')}</span><span class="nm1">${esc(m.name)}</span><span class="where${w ? '' : ' none'}">${esc(w || 'no place given')}</span></button>`; }).join('') + foot();
   } else if (tab === 'place'){
     const types = ['City','Town','Route','Cave','Forest','Island','Lake / Sea','Building / Landmark','Other'];
     const match = p => !q || p.name.toLowerCase().includes(q) || p.aka.some(([a]) => a.includes(q));

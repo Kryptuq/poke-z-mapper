@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pokémon Z Pokédex</title>
+<meta name="claude:search" content="A Pokédex for the Pokémon Z fangame. Browse and search all Pokémon with type badges, base stats, abilities, evolution families and where to find each one, with a link to show it on the region map. Filters by generation and type, in the style of an online Pokédex list.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;
+  --bg:light-dark(#fbfbf2,#0d1c24);--panel:light-dark(#ffffff,#12252f);--ink:light-dark(#13242e,#e8eef0);
+  --muted:light-dark(#56656d,#9db0b8);--line:light-dark(#e3e3d6,#24404d);--sea:light-dark(#bfe3ee,#173847);
+  --mag:light-dark(#d6127e,#ff4fa8);--soft:light-dark(#f3f1e4,#183140)}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Overpass,system-ui,sans-serif;overflow-x:clip}
+button,input{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--mag);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.t{display:inline-block;min-width:64px;text-align:center;border-radius:6px;padding:1px 8px;font-size:13px;font-weight:800;color:#fff;text-shadow:0 1px 1px #0008;border:1px solid #0003}
+.sp{width:48px;height:48px;flex:none;display:grid;place-items:center;position:relative}
+.sp img{width:100%;height:100%;object-fit:contain;image-rendering:pixelated}
+.sp b{display:none;width:40px;height:40px;border-radius:50%;place-items:center;font-size:12px;font-weight:800;color:#fff;text-shadow:0 1px 1px #0008}
+.sp.none img{display:none}.sp.none b{display:grid}
+</style>
+</head>
+<body>
+<style>
+header{background:var(--sea);padding:14px 20px 0}
+.top{max-width:1240px;margin:0 auto;display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap}
+h1{font-size:40px;line-height:1.05;font-weight:800;margin:0 0 12px}
+nav{display:flex;gap:4px}
+nav a{min-height:44px;display:flex;align-items:center;padding:0 18px;border-radius:10px 10px 0 0;font-weight:600;color:var(--muted);text-decoration:none}
+nav a[aria-current]{background:var(--bg);color:var(--ink);font-weight:800}
+@media (max-width:600px){h1{font-size:28px}header{padding:10px 14px 0}}
+</style>
+<header>
+  <div class="top">
+    <h1>Pokémon Z Pokédex</h1>
+    <nav><a href="index.html">Map</a><a href="pokedex.html" aria-current="page">Pokédex</a></nav>
+  </div>
+</header>
+
+<style>
+.wrap{max-width:1240px;margin:0 auto;padding:16px 20px 40px;display:grid;grid-template-columns:minmax(0,1fr) 430px;gap:24px;align-items:start}
+@media (max-width:900px){.wrap{grid-template-columns:minmax(0,1fr);padding:12px 14px 30px}}
+.ctl{display:grid;gap:8px;margin-bottom:8px}
+.ctl input{width:100%;min-height:46px;border:1.5px solid var(--line);border-radius:10px;background:var(--panel);padding:8px 12px;font-size:16px}
+.chips{display:flex;gap:6px;overflow-x:auto;padding-bottom:3px;scrollbar-width:thin}
+.chips button{flex:none;min-height:34px;border:1.5px solid var(--line);background:var(--panel);border-radius:99px;padding:3px 12px;font-size:14px;cursor:pointer}
+.chips button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.chips .tc{border-width:2px}
+.count{font-size:13px;color:var(--muted);margin:4px 0 6px}
+.list{border-top:1px solid var(--line)}
+.row{display:flex;align-items:center;gap:12px;width:100%;min-height:60px;padding:6px 8px;border:0;border-bottom:1px solid var(--line);background:none;text-align:left;cursor:pointer}
+.row:hover{background:var(--soft)}
+.row.on{background:var(--soft);box-shadow:inset 4px 0 0 var(--mag)}
+.row .no{font-size:13px;color:var(--muted);width:44px;flex:none;font-variant-numeric:tabular-nums}
+.row .nm{font-weight:700;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.row .ty{display:flex;gap:5px;flex-wrap:wrap;margin-left:auto}
+.row .ty .t{min-width:58px}
+.more{display:block;margin:14px auto;min-height:44px;padding:0 20px;border-radius:10px;border:1.5px solid var(--ink);background:var(--panel);font-weight:700;cursor:pointer}
+.sample{font-size:13px;color:var(--muted);margin:12px 0 0}
+</style>
+<style>
+#card{position:sticky;top:16px;background:var(--panel);border:2px solid var(--ink);border-radius:16px;padding:18px;max-height:calc(100dvh - 32px);overflow:auto}
+#card[hidden]{display:none}
+.hd{display:flex;gap:14px;align-items:center}
+.hd .sp{width:96px;height:96px;background:var(--soft);border-radius:14px}
+.hd .sp b{width:76px;height:76px;font-size:20px}
+.hd h2{font-size:30px;line-height:1.05;margin:2px 0 6px;font-weight:800}
+.kick{font-size:13px;color:var(--muted);font-weight:600}
+.types{display:flex;gap:6px;flex-wrap:wrap}
+.back{display:none;min-height:44px;border:0;background:var(--soft);border-radius:10px;padding:0 14px;font-weight:700;margin-bottom:12px;cursor:pointer}
+#card h3{font-size:14px;font-weight:800;color:var(--muted);margin:18px 0 6px}
+.how{margin:0;padding:8px 12px;border-left:4px solid var(--mag);background:var(--soft);border-radius:0 8px 8px 0;font-size:15px}
+.mapbtn{display:inline-flex;align-items:center;min-height:44px;margin-top:10px;padding:0 16px;border-radius:10px;background:var(--mag);color:#fff;font-weight:800;text-decoration:none}
+.stats{display:grid;grid-template-columns:auto auto minmax(0,1fr);gap:4px 10px;align-items:center;font-size:14px}
+.stats .v{font-weight:800;text-align:right;font-variant-numeric:tabular-nums}
+.bar{height:10px;border-radius:5px;background:var(--soft);overflow:hidden}
+.bar i{display:block;height:100%;border-radius:5px}
+.ab{display:flex;flex-wrap:wrap;gap:6px}
+.ab span{border:1.5px solid var(--line);border-radius:8px;padding:3px 10px;font-size:14px}
+.ab span.h{border-style:dashed}
+.fam{display:grid;gap:4px;justify-items:start}
+.fam button{display:flex;align-items:center;gap:6px;border:1.5px solid var(--line);border-radius:10px;background:var(--panel);padding:3px 10px 3px 3px;font-size:14px;cursor:pointer}
+.fam button.on{border-color:var(--mag);font-weight:800}
+.fam .sp{width:36px;height:36px}.fam .sp b{width:30px;height:30px;font-size:10px}
+.fam .arr{color:var(--muted);font-weight:800}
+.fam .stage{display:flex;flex-wrap:wrap;gap:6px}
+.src{font-size:13px;color:var(--muted);margin:14px 0 0}
+@media (max-width:900px){
+  #card{position:fixed;inset:0;top:0;border-radius:0;border:0;max-height:none;z-index:10;padding:14px 16px 30px}
+  .back{display:inline-flex;align-items:center}
+}
+</style>
+<main class="wrap">
+  <section>
+    <div class="ctl">
+      <input type="search" id="q" placeholder="Search Pokémon, number or ability…" autocomplete="off" aria-label="Search Pokémon">
+      <div class="chips" id="gens" aria-label="Generation"></div>
+      <div class="chips" id="types" aria-label="Type"></div>
+    </div>
+    <div class="count" id="count"></div>
+    <div class="list" id="list"></div>
+    <p class="sample">Types, stats and abilities for regular Pokémon come from the official games; Pokémon Z may have changed some. Stats for Z forms and Fakemon come from the pokemonzfangame.com guide, which doesn't list their types. Locations: pokemonzfangame.com location guides.</p>
+  </section>
+  <aside id="card" hidden aria-live="polite"></aside>
+</main>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const TC = {Normal:'#9a9a70',Fire:'#ee7a2c',Water:'#5b86e8',Grass:'#5fb443',Electric:'#e5b81a',Ice:'#5cbfbf',Fighting:'#c03028',Poison:'#a040a0',Ground:'#c9a24a',Flying:'#8f78e0',Psychic:'#f0507e',Bug:'#93a81a',Rock:'#a89030',Ghost:'#705898',Dragon:'#6a38f0',Dark:'#705848',Steel:'#8f8fae',Fairy:'#e07a9a'};
+const SK = [['hp','HP','#e5534b'],['atk','Attack','#ee8a3a'],['def','Defense','#e5c33a'],['spa','Sp. Atk','#5b86e8'],['spd','Sp. Def','#5fb443'],['spe','Speed','#e05a9a']];
+let X = {}, mons = [], gen = 'all', type = 'all', shown = 150, sel = null;
+
+const badge = t => `<span class="t" style="background:${TC[t] || '#888'}">${esc(t)}</span>`;
+const pad = n => String(n).padStart(3, '0');
+function sprite(e){
+  const c = e.types ? TC[e.types[0]] : '#7a8a92';
+  return `<span class="sp"><img src="sprites/${e.n}.png" alt="" loading="lazy"><b style="background:${c}">${e.n}</b></span>`;
+}
+// any sprite file that is missing falls back to the number badge
+document.addEventListener('error', ev => { const i = ev.target; if (i.tagName === 'IMG' && i.parentNode.classList.contains('sp')) i.parentNode.classList.add('none'); }, true);
+
+function chips(){
+  const G = [['all','All gens'], ...[1,2,3,4,5,6,7,8,9].map(n => [String(n), 'Gen ' + n]), ['Fakemon','Fakemon']];
+  $('gens').innerHTML = G.map(([v, l]) => `<button data-gen="${v}" aria-pressed="${v === gen}">${l}</button>`).join('');
+  $('types').innerHTML = `<button data-type="all" aria-pressed="${type === 'all'}">All types</button>` +
+    Object.keys(TC).map(t => `<button class="tc" data-type="${t}" aria-pressed="${type === t}" style="border-color:${TC[t]}">${t}</button>`).join('') +
+    `<button data-type="none" aria-pressed="${type === 'none'}">Type unknown</button>`;
+}
+$('gens').onclick = e => { const b = e.target.closest('button'); if (b){ gen = b.dataset.gen; shown = 150; chips(); render(); } };
+$('types').onclick = e => { const b = e.target.closest('button'); if (b){ type = b.dataset.type; shown = 150; chips(); render(); } };
+$('q').addEventListener('input', () => { shown = 150; render(); });
+
+function filtered(){
+  const q = $('q').value.trim().toLowerCase();
+  return mons.filter(e =>
+    (gen === 'all' || String(e.gen) === gen) &&
+    (type === 'all' || (type === 'none' ? !e.types : e.types && e.types.includes(type))) &&
+    (!q || e.name.toLowerCase().includes(q) || String(e.n) === q.replace(/^#?0*/, '') ||
+      [...e.abilities, e.hidden || ''].some(a => a.toLowerCase().includes(q))));
+}
+function render(){
+  const rows = filtered();
+  $('count').textContent = `${rows.length} of ${mons.length} Pokémon`;
+  $('list').innerHTML = rows.slice(0, shown).map(e => `<button class="row${sel === e.n ? ' on' : ''}" data-n="${e.n}">${sprite(e)}<span class="no">#${pad(e.n)}</span><span class="nm">${esc(e.name)}</span><span class="ty">${e.types ? e.types.map(badge).join('') : ''}</span></button>`).join('') +
+    (rows.length > shown ? `<button class="more" id="more">Show ${Math.min(150, rows.length - shown)} more</button>` : '');
+  const m = $('more'); if (m) m.onclick = () => { shown += 150; render(); };
+}
+$('list').addEventListener('click', e => { const b = e.target.closest('.row'); if (b) location.hash = 'pokemon-' + b.dataset.n; });
+
+function family(e){
+  let root = e, g = 0;
+  while (root.pre && X[root.pre] && g++ < 5) root = X[root.pre];
+  const lines = [], walk = (m, depth) => { lines.push([m, depth]); for (const k of (m.kids || [])) if (X[k]) walk(X[k], depth + 1); };
+  walk(root, 0);
+  return lines;
+}
+function show(e){
+  const c = $('card');
+  let h = `<button class="back" id="back">← Back to list</button>
+    <div class="hd">${sprite(e)}<div><div class="kick">#${pad(e.n)} · ${e.gen === 'Fakemon' ? 'New Fakemon' : 'Gen ' + e.gen}</div><h2>${esc(e.name)}</h2>
+    <div class="types">${e.types ? e.types.map(badge).join('') : '<span class="kick">Type not listed in the guide</span>'}</div></div></div>`;
+  h += `<h3>Where to find it</h3><p class="how">${esc(e.how)}</p><a class="mapbtn" href="index.html#pokemon-${e.n}">Show on map</a>`;
+  if (e.stats){
+    const tot = Object.values(e.stats).reduce((a, b) => a + b, 0);
+    h += `<h3>Base stats</h3><div class="stats">` + SK.map(([k, l, col]) => `<span>${l}</span><span class="v">${e.stats[k]}</span><span class="bar"><i style="width:${Math.min(100, e.stats[k] / 2.55)}%;background:${col}"></i></span>`).join('') +
+      `<span><b>Total</b></span><span class="v">${tot}</span><span></span></div>`;
+  }
+  if (e.abilities.length || e.hidden)
+    h += `<h3>Abilities</h3><div class="ab">${e.abilities.map(a => `<span>${esc(a)}</span>`).join('')}${e.hidden ? `<span class="h">${esc(e.hidden)} (hidden)</span>` : ''}</div>`;
+  if (e.eggs) h += `<h3>Egg groups</h3><div class="ab">${e.eggs.map(a => `<span>${esc(a)}</span>`).join('')}</div>`;
+  const fam = family(e);
+  if (fam.length > 1){
+    const st = []; for (const [m, d] of fam) (st[d] = st[d] || []).push(m);
+    h += `<h3>Evolution family</h3><div class="fam">` + st.map(g => `<span class="stage">` + g.map(m =>
+      `<button class="${m.n === e.n ? 'on' : ''}" data-n="${m.n}">${sprite(m)}${esc(m.name)}</button>`).join('') + `</span>`).join('<span class="arr">↓</span>') + `</div>`;
+  }
+  if (e.note) h += `<p class="src">${esc(e.note)}</p>`;
+  if (e.src === 'official') h += `<p class="src">Types, stats and abilities from the official games. Pokémon Z may differ.</p>`;
+  else if (e.src === 'guide') h += `<p class="src">Stats and abilities from the pokemonzfangame.com guide.</p>`;
+  else h += `<p class="src">The guide has no stats for this Pokémon.</p>`;
+  c.innerHTML = h; c.hidden = false; c.scrollTop = 0;
+  $('back').onclick = () => { location.hash = ''; };
+  c.querySelectorAll('.fam button').forEach(b => b.onclick = () => location.hash = 'pokemon-' + b.dataset.n);
+}
+function route(){
+  const m = location.hash.match(/^#pokemon-(\d+)$/);
+  if (m && X[m[1]]){ sel = +m[1]; show(X[m[1]]); }
+  else { sel = null; $('card').hidden = !matchMedia('(min-width:901px)').matches || !mons.length; if (mons.length && !$('card').hidden) show(mons[0]); }
+  render();
+  const on = document.querySelector('.row.on');
+  if (on && matchMedia('(min-width:901px)').matches) on.scrollIntoView({block:'nearest'});
+}
+addEventListener('hashchange', route);
+addEventListener('claude:export', ev => ev.detail.setRows('#list', mons.map(e => ({'No.': e.n, 'Pokémon': e.name, 'Types': (e.types || []).join(' / '), 'HP': e.stats?.hp ?? '', 'Atk': e.stats?.atk ?? '', 'Def': e.stats?.def ?? '', 'SpA': e.stats?.spa ?? '', 'SpD': e.stats?.spd ?? '', 'Spe': e.stats?.spe ?? '', 'Abilities': [...e.abilities, e.hidden ? e.hidden + ' (H)' : ''].filter(Boolean).join(', '), 'How to get': e.how}))));
+
+Promise.all([fetch('dex.json').then(r => r.json()), fetch('data.json').then(r => r.json())]).then(([dex, data]) => {
+  const D = {}; for (const p of data.pokemon) D[p.n] = p;
+  mons = dex.map(e => ({...e, how: D[e.n].how, pre: D[e.n].pre, kids: []}));
+  for (const e of mons) X[e.n] = e;
+  for (const e of mons) if (e.pre && X[e.pre]) X[e.pre].kids.push(e.n);
+  chips(); route();
+}).catch(() => { $('list').innerHTML = '<p class="sample">The Pokédex data could not be loaded. Try reloading the page.</p>'; });
+}
+</script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+</body>
+</html>
