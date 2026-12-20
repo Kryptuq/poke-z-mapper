@@ -95,11 +95,13 @@ h1{font-size:32px;line-height:1.05;font-weight:800;margin:0}
 .pnav{display:flex;gap:4px;margin-top:10px}
 .pnav a{min-height:36px;display:flex;align-items:center;padding:0 14px;border-radius:99px;font-weight:700;font-size:14px;text-decoration:none;color:var(--ink);background:var(--soft)}
 .pnav a[aria-current]{background:var(--ink);color:var(--bg)}
+.shy{min-height:36px;border:0;border-radius:99px;padding:0 14px;font-weight:700;font-size:14px;background:var(--soft);cursor:pointer}
+.shy[aria-pressed=true]{background:#f5c542;color:#13242e}
 </style>
 <aside>
   <div class="head">
     <h1>Pokémon Z Mapper</h1>
-    <nav class="pnav"><a href="index.html" aria-current="page">Map</a><a href="pokedex.html">Pokédex</a></nav>
+    <nav class="pnav"><a href="index.html" aria-current="page">Map</a><a href="pokedex.html">Pokédex</a><button id="shiny" class="shy" aria-pressed="false">✦ Shiny</button></nav>
     <p class="sub">Search a Pokémon to see where it lives, or click a place on the map. Data from the <a href="https://pokemonzfangame.com/category/pokemon-locations/" target="_blank" rel="noopener">pokemonzfangame.com location guides</a>.</p>
   </div>
   <div class="tabs" role="tablist">
@@ -164,7 +166,10 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt
 const NS = 'http://www.w3.org/2000/svg';
 const KIND = {wild:'Wild', trade:'Trade', evolve:'Evo item', breed:'Breed', fossil:'Fossil', event:'Event'};
 const METHODS = [['all','All'],['wild','Wild'],['trade','Trade'],['evolve','Evolve'],['breed','Breed'],['fossil','Fossil'],['event','Event / gift'],['postgame','Post-game']];
-const sprite = n => `<span class="sp"><img src="sprites/${n}.png" alt="" loading="lazy"><b>${n}</b></span>`;
+let SPR = {}, shiny = false; try { shiny = localStorage.getItem('pz-shiny') === '1'; } catch (e) {}
+const sprite = n => `<span class="sp"><img src="sprites/${n}${shiny && SPR[n] && SPR[n][0] ? 's' : ''}.png" alt="" loading="lazy"><b>${n}</b></span>`;
+$('shiny').onclick = () => { shiny = !shiny; try { localStorage.setItem('pz-shiny', shiny ? '1' : '0'); } catch (e) {} $('shiny').setAttribute('aria-pressed', String(shiny)); renderList();
+  document.querySelectorAll('#detail .sp img').forEach(img => { const n = img.src.match(/\/(\d+)s?\.png$/)[1]; img.parentNode.classList.remove('none'); img.src = `sprites/${n}${shiny && SPR[n] && SPR[n][0] ? 's' : ''}.png`; }); };
 document.addEventListener('error', ev => { const i = ev.target; if (i.tagName === 'IMG' && i.parentNode.classList.contains('sp')) i.parentNode.classList.add('none'); }, true);
 const titleCase = s => s.replace(/\b[a-z]/g, c => c.toUpperCase());
 
@@ -417,7 +422,8 @@ window.addEventListener('hashchange', route);
 
 /* ---------- start ---------- */
 addEventListener('claude:export', e => e.detail.setRows('#list', D.pokemon.map(m => ({'No.': m.n, 'Pokémon': m.name, 'Generation': m.gen, 'How to get': m.how, 'Places on map': m.spots.map(s => P[s.p].name).join(', '), 'Not on map': m.unplaced.join(', ')}))));
-fetch('data.json').then(r => r.json()).then(d => {
+Promise.all([fetch('data.json').then(r => r.json()), fetch('sprites.json').then(r => r.json()).catch(() => ({}))]).then(([d, spr]) => {
+  SPR = spr; $('shiny').setAttribute('aria-pressed', String(shiny));
   D = d; D.byPlace = {};
   for (const p of D.places) P[p.id] = p;
   for (const m of D.pokemon){

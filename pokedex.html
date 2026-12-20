@@ -34,12 +34,19 @@ h1{font-size:40px;line-height:1.05;font-weight:800;margin:0 0 12px}
 nav{display:flex;gap:4px}
 nav a{min-height:44px;display:flex;align-items:center;padding:0 18px;border-radius:10px 10px 0 0;font-weight:600;color:var(--muted);text-decoration:none}
 nav a[aria-current]{background:var(--bg);color:var(--ink);font-weight:800}
+.navr{display:flex;align-items:flex-end;gap:10px;flex-wrap:wrap}
+.shy{min-height:38px;margin-bottom:6px;border:1.5px solid var(--line);border-radius:99px;background:var(--panel);padding:0 14px;font-weight:700;cursor:pointer}
+.shy[aria-pressed=true]{background:#f5c542;color:#13242e;border-color:#f5c542}
+.forms{display:flex;flex-wrap:wrap;gap:6px}
+.forms button{display:flex;align-items:center;gap:4px;border:1.5px solid var(--line);border-radius:10px;background:var(--panel);padding:2px 10px 2px 2px;font-size:13px;cursor:pointer}
+.forms button[aria-pressed=true]{border-color:var(--mag);font-weight:800}
+.forms .sp{width:36px;height:36px}.forms .sp b{width:30px;height:30px;font-size:10px}
 @media (max-width:600px){h1{font-size:28px}header{padding:10px 14px 0}}
 </style>
 <header>
   <div class="top">
     <h1>Pokémon Z Pokédex</h1>
-    <nav><a href="index.html">Map</a><a href="pokedex.html" aria-current="page">Pokédex</a></nav>
+    <div class="navr"><button id="shiny" class="shy" aria-pressed="false">✦ Shiny</button><nav><a href="index.html">Map</a><a href="pokedex.html" aria-current="page">Pokédex</a></nav></div>
   </div>
 </header>
 
@@ -116,13 +123,22 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const TC = {Normal:'#9a9a70',Fire:'#ee7a2c',Water:'#5b86e8',Grass:'#5fb443',Electric:'#e5b81a',Ice:'#5cbfbf',Fighting:'#c03028',Poison:'#a040a0',Ground:'#c9a24a',Flying:'#8f78e0',Psychic:'#f0507e',Bug:'#93a81a',Rock:'#a89030',Ghost:'#705898',Dragon:'#6a38f0',Dark:'#705848',Steel:'#8f8fae',Fairy:'#e07a9a'};
 const SK = [['hp','HP','#e5534b'],['atk','Attack','#ee8a3a'],['def','Defense','#e5c33a'],['spa','Sp. Atk','#5b86e8'],['spd','Sp. Def','#5fb443'],['spe','Speed','#e05a9a']];
-let X = {}, mons = [], gen = 'all', type = 'all', shown = 150, sel = null;
+let X = {}, mons = [], gen = 'all', type = 'all', shown = 150, sel = null, SPR = {}, form = '';
+let shiny = false; try { shiny = localStorage.getItem('pz-shiny') === '1'; } catch (e) {}
+// file name for a Pokémon's icon: normal 25.png, shiny 25s.png, female 521f.png / 521fs.png, form 18_1.png / 18s_1.png
+function file(n, f = ''){
+  const e = SPR[n], sh = shiny && e && (f === '' ? e[0] : f === 'f' ? e[2] : e[3][f]);
+  if (f === 'f') return `${n}f${sh ? 's' : ''}.png`;
+  return `${n}${sh ? 's' : ''}${f ? '_' + f : ''}.png`;
+}
+function setShiny(v){ shiny = v; try { localStorage.setItem('pz-shiny', v ? '1' : '0'); } catch (e) {} $('shiny').setAttribute('aria-pressed', String(v)); render(); if (sel) show(X[sel]); }
+$('shiny').onclick = () => setShiny(!shiny);
 
 const badge = t => `<span class="t" style="background:${TC[t] || '#888'}">${esc(t)}</span>`;
 const pad = n => String(n).padStart(3, '0');
-function sprite(e){
+function sprite(e, f = ''){
   const c = e.types ? TC[e.types[0]] : '#7a8a92';
-  return `<span class="sp"><img src="sprites/${e.n}.png" alt="" loading="lazy"><b style="background:${c}">${e.n}</b></span>`;
+  return `<span class="sp"><img src="sprites/${file(e.n, f)}" alt="" loading="lazy"><b style="background:${c}">${e.n}</b></span>`;
 }
 // any sprite file that is missing falls back to the number badge
 document.addEventListener('error', ev => { const i = ev.target; if (i.tagName === 'IMG' && i.parentNode.classList.contains('sp')) i.parentNode.classList.add('none'); }, true);
@@ -165,8 +181,13 @@ function family(e){
 function show(e){
   const c = $('card');
   let h = `<button class="back" id="back">← Back to list</button>
-    <div class="hd">${sprite(e)}<div><div class="kick">#${pad(e.n)} · ${e.gen === 'Fakemon' ? 'New Fakemon' : 'Gen ' + e.gen}</div><h2>${esc(e.name)}</h2>
+    <div class="hd">${sprite(e, form)}<div><div class="kick">#${pad(e.n)} · ${e.gen === 'Fakemon' ? 'New Fakemon' : 'Gen ' + e.gen}</div><h2>${esc(e.name)}</h2>
     <div class="types">${e.types ? e.types.map(badge).join('') : '<span class="kick">Type not listed in the guide</span>'}</div></div></div>`;
+  const sp = SPR[e.n];
+  if (sp && (sp[1] || Object.keys(sp[3]).length)){
+    const opts = [['', 'Normal'], ...(sp[1] ? [['f', 'Female']] : []), ...Object.keys(sp[3]).map(k => [k, 'Form ' + k])];
+    h += `<h3>Forms</h3><div class="forms">` + opts.map(([k, l]) => `<button data-form="${k}" aria-pressed="${k === form}">${sprite(e, k)}${l}</button>`).join('') + `</div>`;
+  }
   h += `<h3>Where to find it</h3><p class="how">${esc(e.how)}</p><a class="mapbtn" href="index.html#pokemon-${e.n}">Show on map</a>`;
   if (e.stats){
     const tot = Object.values(e.stats).reduce((a, b) => a + b, 0);
@@ -189,10 +210,11 @@ function show(e){
   c.innerHTML = h; c.hidden = false; c.scrollTop = 0;
   $('back').onclick = () => { location.hash = ''; };
   c.querySelectorAll('.fam button').forEach(b => b.onclick = () => location.hash = 'pokemon-' + b.dataset.n);
+  c.querySelectorAll('.forms button').forEach(b => b.onclick = () => { form = b.dataset.form; show(e); });
 }
 function route(){
   const m = location.hash.match(/^#pokemon-(\d+)$/);
-  if (m && X[m[1]]){ sel = +m[1]; show(X[m[1]]); }
+  if (m && X[m[1]]){ if (sel !== +m[1]) form = ''; sel = +m[1]; show(X[m[1]]); }
   else { sel = null; $('card').hidden = !matchMedia('(min-width:901px)').matches || !mons.length; if (mons.length && !$('card').hidden) show(mons[0]); }
   render();
   const on = document.querySelector('.row.on');
@@ -201,7 +223,8 @@ function route(){
 addEventListener('hashchange', route);
 addEventListener('claude:export', ev => ev.detail.setRows('#list', mons.map(e => ({'No.': e.n, 'Pokémon': e.name, 'Types': (e.types || []).join(' / '), 'HP': e.stats?.hp ?? '', 'Atk': e.stats?.atk ?? '', 'Def': e.stats?.def ?? '', 'SpA': e.stats?.spa ?? '', 'SpD': e.stats?.spd ?? '', 'Spe': e.stats?.spe ?? '', 'Abilities': [...e.abilities, e.hidden ? e.hidden + ' (H)' : ''].filter(Boolean).join(', '), 'How to get': e.how}))));
 
-Promise.all([fetch('dex.json').then(r => r.json()), fetch('data.json').then(r => r.json())]).then(([dex, data]) => {
+Promise.all([fetch('dex.json').then(r => r.json()), fetch('data.json').then(r => r.json()), fetch('sprites.json').then(r => r.json()).catch(() => ({}))]).then(([dex, data, spr]) => {
+  SPR = spr; $('shiny').setAttribute('aria-pressed', String(shiny));
   const D = {}; for (const p of data.pokemon) D[p.n] = p;
   mons = dex.map(e => ({...e, how: D[e.n].how, pre: D[e.n].pre, kids: []}));
   for (const e of mons) X[e.n] = e;
