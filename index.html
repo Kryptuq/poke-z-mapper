@@ -1,0 +1,420 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pokémon Z Mapper</title>
+<meta name="claude:search" content="An interactive location map for the Pokémon Z fangame. Search any Pokémon to see the routes, towns and caves where it can be caught, traded or found through evolution, highlighted on the pixel-art region map; click a place to list every Pokémon found there. Like a Pokédex area map or encounter mapper, with filters by generation and method and a list of alpha nests.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+  --bg:light-dark(#fbfbf2,#0d1c24);--panel:light-dark(#ffffff,#12252f);--ink:light-dark(#13242e,#e8eef0);
+  --muted:light-dark(#56656d,#9db0b8);--line:light-dark(#e3e3d6,#24404d);--sea:light-dark(#bfe3ee,#173847);
+  --mag:light-dark(#d6127e,#ff4fa8);--brown:light-dark(#a8551b,#e8955a);--soft:light-dark(#f3f1e4,#183140)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Overpass,system-ui,sans-serif;overflow:hidden}
+button,input{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--mag);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.app{display:grid;grid-template-columns:minmax(0,1fr) 400px;height:100dvh}
+@media (max-width:900px){.app{grid-template-columns:minmax(0,1fr);grid-template-rows:52dvh minmax(0,1fr)}}
+.mapwrap{position:relative;overflow:hidden;background:#0d3a5c;cursor:grab;touch-action:none;user-select:none}
+.mapwrap.drag{cursor:grabbing}
+.stage{position:absolute;left:0;top:0;transform-origin:0 0}
+.stage img{display:block;image-rendering:pixelated;-webkit-user-drag:none}
+.stage svg{position:absolute;inset:0;overflow:visible}
+.tools{position:absolute;right:12px;top:12px;display:flex;flex-direction:column;gap:6px;z-index:3}
+.tools button{width:44px;height:44px;border-radius:10px;border:0;background:#fbfbf2;color:#13242e;font-weight:800;font-size:20px;box-shadow:0 2px 8px #0005;cursor:pointer}
+.tools button.on{background:#d6127e;color:#fff}
+.tools .txt{font-size:12px}
+.tip{position:absolute;pointer-events:none;background:#13242e;color:#fff;padding:4px 9px;border-radius:6px;font-size:14px;font-weight:600;white-space:nowrap;z-index:4;display:none}
+.key{position:absolute;left:12px;bottom:12px;background:#fbfbf2ee;color:#13242e;border-radius:10px;padding:7px 12px;font-size:13px;display:none;gap:14px;z-index:3;box-shadow:0 2px 8px #0004}
+.key.show{display:flex;flex-wrap:wrap}
+.key i{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:5px;vertical-align:-1px}
+.hit{fill:transparent;stroke:transparent;cursor:pointer}
+.hitl{fill:none;stroke:transparent;stroke-width:22;cursor:pointer;stroke-linecap:round;stroke-linejoin:round}
+.hov{fill:none;stroke:#fff;stroke-width:4;pointer-events:none}
+.hovl{fill:none;stroke:#fff;stroke-width:7;stroke-opacity:.8;pointer-events:none;stroke-linecap:round;stroke-linejoin:round}
+.dim{fill:#061620;opacity:.5;pointer-events:none}
+.hl .o{fill:none;stroke:#fff;stroke-width:11;stroke-linecap:round;stroke-linejoin:round}
+.hl .i{fill:none;stroke-width:6;stroke-linecap:round;stroke-linejoin:round}
+.hl.a .i{stroke:#d6127e}.hl.b .i{stroke:#f08a24}.hl.sel .i{stroke:#d6127e;stroke-width:8}
+.hl.a,.hl.sel{animation:pulse 1.6s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.55}}
+.nm{font:800 19px Overpass,sans-serif;fill:#fff;paint-order:stroke;stroke:#13242e;stroke-width:5px;pointer-events:none}
+</style>
+<div class="app">
+<main class="mapwrap" id="mapwrap" aria-label="Pokémon Z region map">
+  <div class="stage" id="stage">
+    <img id="mapimg" src="map.png" width="1768" height="1178" alt="Town Map of the Pokémon Z region">
+    <svg id="ov" width="1768" height="1178" viewBox="0 0 1768 1178"></svg>
+  </div>
+  <div class="tools">
+    <button id="zin" aria-label="Zoom in">+</button>
+    <button id="zout" aria-label="Zoom out">−</button>
+    <button id="zfit" class="txt" aria-label="Show whole map">Fit</button>
+    <button id="tnames" class="txt" aria-label="Show place names">Aa</button>
+  </div>
+  <div class="tip" id="tip"></div>
+  <div class="key" id="key"><span><i style="background:#d6127e"></i>Found here</span><span><i style="background:#f08a24"></i>Earlier evolution / breeding</span></div>
+</main>
+
+<style>
+aside{background:var(--panel);border-left:1px solid var(--line);display:flex;flex-direction:column;min-height:0}
+@media (max-width:900px){aside{border-left:0;border-top:1px solid var(--line)}}
+.head{padding:16px 18px 10px;background:var(--sea)}
+h1{font-size:32px;line-height:1.05;font-weight:800;margin:0}
+.sub{margin:6px 0 0;font-size:14px;color:var(--muted)}
+.sub a{color:inherit}
+@media (max-width:900px){h1{font-size:24px}.sub{display:none}.head{padding:10px 14px 8px}}
+.tabs{display:flex;gap:4px;padding:10px 14px 0;background:var(--sea)}
+.tabs button{flex:1;min-height:44px;border:0;border-radius:10px 10px 0 0;background:transparent;font-weight:600;cursor:pointer;color:var(--muted)}
+.tabs button[aria-selected=true]{background:var(--panel);color:var(--ink);font-weight:800}
+.ctl{padding:12px 14px 6px;display:grid;gap:8px}
+.ctl input[type=search]{width:100%;min-height:44px;border:1.5px solid var(--line);border-radius:10px;background:var(--bg);padding:8px 12px;font-size:16px}
+.chips{display:flex;gap:6px;overflow-x:auto;padding-bottom:2px;scrollbar-width:thin}
+.chips button{flex:none;min-height:34px;border:1.5px solid var(--line);background:var(--bg);border-radius:99px;padding:3px 12px;font-size:14px;cursor:pointer}
+.chips button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.count{font-size:13px;color:var(--muted);padding:0 14px 4px}
+.scroll{flex:1;overflow:auto;min-height:0}
+</style>
+<aside>
+  <div class="head">
+    <h1>Pokémon Z Mapper</h1>
+    <p class="sub">Search a Pokémon to see where it lives, or click a place on the map. Data from the <a href="https://pokemonzfangame.com/category/pokemon-locations/" target="_blank" rel="noopener">pokemonzfangame.com location guides</a>.</p>
+  </div>
+  <div class="tabs" role="tablist">
+    <button role="tab" id="tab-mon" aria-selected="true">Pokémon</button>
+    <button role="tab" id="tab-place" aria-selected="false">Places</button>
+    <button role="tab" id="tab-alpha" aria-selected="false">Alpha nests</button>
+  </div>
+  <div class="ctl">
+    <input type="search" id="q" placeholder="Search Pokémon or number…" autocomplete="off" aria-label="Search">
+    <div class="chips" id="gens" aria-label="Generation"></div>
+    <div class="chips" id="meths" aria-label="How to get"></div>
+  </div>
+  <div class="count" id="count"></div>
+  <div class="scroll" id="scroll">
+    <section id="detail" hidden></section>
+    <div id="list"></div>
+  </div>
+</aside>
+</div>
+
+<style>
+#detail{margin:6px 14px 14px;border:2px solid var(--ink);border-radius:14px;padding:14px 16px;background:var(--bg);position:relative}
+#detail h2{font-size:30px;line-height:1.05;margin:2px 0 6px;font-weight:800;padding-right:40px}
+#detail h3{font-size:14px;font-weight:800;margin:14px 0 6px;color:var(--muted)}
+#detail .kick{font-size:13px;color:var(--muted);font-weight:600;padding-right:44px}
+#detail .how{margin:6px 0 0;padding:8px 12px;border-left:4px solid var(--mag);background:var(--soft);border-radius:0 8px 8px 0;font-size:15px}
+#detail .note{font-size:14px;color:var(--muted);margin:6px 0 0}
+.x{position:absolute;right:10px;top:10px;width:40px;height:40px;border-radius:50%;border:0;background:var(--soft);font-size:20px;cursor:pointer}
+.spots{display:flex;flex-wrap:wrap;gap:6px}
+.spot{display:inline-flex;align-items:center;gap:6px;min-height:36px;border:0;border-radius:99px;padding:4px 12px 4px 6px;background:var(--soft);cursor:pointer;font-size:14px;font-weight:600;text-align:left}
+.spot:hover{outline:2px solid var(--mag)}
+.spot .k{font-size:11px;font-weight:800;border-radius:99px;padding:1px 7px;background:var(--mag);color:#fff}
+.spot.b .k{background:#f08a24}
+.spot.off{cursor:default;opacity:.85}.spot.off:hover{outline:0}.spot.off .k{background:var(--muted)}
+.spot .g{color:var(--brown);font-weight:800}
+.chain{display:grid;gap:8px}
+.chain .row{display:grid;gap:6px}
+.chain .lab{font-size:14px}
+.chain .lab button{border:0;background:none;padding:0;font-weight:800;text-decoration:underline;cursor:pointer;color:var(--ink)}
+.grp{margin-top:4px}
+.mons{display:flex;flex-wrap:wrap;gap:5px}
+.mon{min-height:34px;border:1.5px solid var(--line);border-radius:8px;background:var(--panel);padding:3px 9px;font-size:14px;cursor:pointer}
+.mon:hover{border-color:var(--mag)}
+.mon small{color:var(--muted);margin-right:4px}
+.row1{display:flex;align-items:center;gap:10px;min-height:48px;padding:6px 14px;border-bottom:1px solid var(--line);cursor:pointer;width:100%;border-left:0;border-right:0;border-top:0;background:none;text-align:left}
+.row1:hover{background:var(--soft)}
+.row1.on{background:var(--soft);box-shadow:inset 4px 0 0 var(--mag)}
+.row1 .no{font-size:13px;color:var(--muted);width:42px;flex:none;font-variant-numeric:tabular-nums}
+.row1 .nm1{flex:1;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.row1 .where{font-size:13px;color:var(--muted);max-width:48%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:right}
+.row1 .where.none{font-style:italic}
+.sect{font-size:13px;font-weight:800;color:var(--muted);padding:14px 14px 6px;border-bottom:1px solid var(--line)}
+.foot{font-size:13px;color:var(--muted);padding:14px 14px 24px;line-height:1.5}
+.foot b{color:var(--brown)}
+</style>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const NS = 'http://www.w3.org/2000/svg';
+const KIND = {wild:'Wild', trade:'Trade', evolve:'Evo item', breed:'Breed', fossil:'Fossil', event:'Event'};
+const METHODS = [['all','All'],['wild','Wild'],['trade','Trade'],['evolve','Evolve'],['breed','Breed'],['fossil','Fossil'],['event','Event / gift'],['postgame','Post-game']];
+const titleCase = s => s.replace(/\b[a-z]/g, c => c.toUpperCase());
+
+let D, P = {}, M = {}, kids = {}, tab = 'mon', gen = 'all', meth = 'all', sel = null;
+let scale = 1, tx = 0, ty = 0, showNames = false;
+const wrap = $('mapwrap'), stage = $('stage'), ov = $('ov');
+
+/* ---------- map view ---------- */
+function apply(){ stage.style.transform = `translate(${tx}px,${ty}px) scale(${scale})`; }
+function fitBox(x0, y0, x1, y1, maxS){
+  const r = wrap.getBoundingClientRect(), pad = 40;
+  const s = Math.min((r.width - pad*2)/(x1 - x0), (r.height - pad*2)/(y1 - y0), maxS);
+  scale = s; tx = r.width/2 - (x0 + x1)/2*s; ty = r.height/2 - (y0 + y1)/2*s; apply();
+}
+const fitAll = () => fitBox(0, 0, 1768, 1178, 4);
+function zoomAt(f, cx, cy){
+  const ns = Math.min(5, Math.max(0.15, scale*f));
+  tx = cx - (cx - tx)*ns/scale; ty = cy - (cy - ty)*ns/scale; scale = ns; apply();
+}
+$('zin').onclick = () => { const r = wrap.getBoundingClientRect(); zoomAt(1.35, r.width/2, r.height/2); };
+$('zout').onclick = () => { const r = wrap.getBoundingClientRect(); zoomAt(1/1.35, r.width/2, r.height/2); };
+$('zfit').onclick = fitAll;
+$('tnames').onclick = () => { showNames = !showNames; $('tnames').classList.toggle('on', showNames); drawNames(); };
+wrap.addEventListener('wheel', e => { e.preventDefault(); const r = wrap.getBoundingClientRect(); zoomAt(e.deltaY < 0 ? 1.15 : 1/1.15, e.clientX - r.left, e.clientY - r.top); }, {passive:false});
+
+const ptrs = new Map(); let drag = null, moved = false, pinch = null;
+wrap.addEventListener('pointerdown', e => {
+  if (e.target.closest('.tools')) return;
+  ptrs.set(e.pointerId, {x:e.clientX, y:e.clientY});
+  if (ptrs.size === 2){ const [a,b] = [...ptrs.values()]; pinch = {d:Math.hypot(a.x-b.x, a.y-b.y), s:scale}; drag = null; }
+  else { drag = {x:e.clientX, y:e.clientY, tx, ty}; moved = false; }
+});
+window.addEventListener('pointermove', e => {
+  if (ptrs.has(e.pointerId)) ptrs.set(e.pointerId, {x:e.clientX, y:e.clientY});
+  if (pinch && ptrs.size === 2){
+    const [a,b] = [...ptrs.values()], r = wrap.getBoundingClientRect();
+    zoomAt(pinch.s*Math.hypot(a.x-b.x, a.y-b.y)/pinch.d/scale, (a.x+b.x)/2 - r.left, (a.y+b.y)/2 - r.top); moved = true; return;
+  }
+  if (!drag) return;
+  const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+  if (Math.abs(dx) + Math.abs(dy) > 5){ moved = true; wrap.classList.add('drag'); }
+  if (moved){ tx = drag.tx + dx; ty = drag.ty + dy; apply(); }
+});
+window.addEventListener('pointerup', e => {
+  ptrs.delete(e.pointerId); if (ptrs.size < 2) pinch = null;
+  const wasMove = moved; drag = null; wrap.classList.remove('drag');
+  if (wasMove){ if (!ptrs.size) moved = false; return; }
+  const hit = e.target.closest && e.target.closest('[data-p]');
+  if (hit && wrap.contains(hit)) go('place-' + hit.dataset.p);
+});
+
+/* ---------- svg drawing ---------- */
+function el(tag, a, parent){ const n = document.createElementNS(NS, tag); for (const k in a) n.setAttribute(k, a[k]); parent && parent.appendChild(n); return n; }
+function shapeEls(s, cls, parent, pad){
+  if (s.k === 'line') return el('polyline', {points: s.pts.map(p => p.join(',')).join(' '), class: cls}, parent);
+  if (s.k === 'square'){ const h = s.r + pad; return el('rect', {x:s.x-h, y:s.y-h, width:2*h, height:2*h, rx:4, class:cls}, parent); }
+  return el('circle', {cx:s.x, cy:s.y, r:s.r + pad, class:cls}, parent);
+}
+function center(p){
+  const s = p.shapes.find(s => s.k !== 'line') || p.shapes[0];
+  if (s.k !== 'line') return [s.x, s.y - s.r - 12];
+  const a = s.pts[Math.floor((s.pts.length - 1)/2)], b = s.pts[Math.ceil((s.pts.length - 1)/2)];
+  return [(a[0]+b[0])/2, (a[1]+b[1])/2 - 12];
+}
+let gDim, gHl, gNames, gHov, gHit;
+function buildOverlay(){
+  gDim = el('g', {}, ov); gHl = el('g', {}, ov); gHov = el('g', {}, ov); gNames = el('g', {}, ov); gHit = el('g', {}, ov);
+  for (const p of D.places) for (const s of p.shapes){
+    const n = shapeEls(s, s.k === 'line' ? 'hitl' : 'hit', gHit, 10); n.dataset.p = p.id;
+    n.addEventListener('pointerenter', ev => hover(p, ev)); n.addEventListener('pointerleave', () => hover(null));
+    n.addEventListener('pointermove', ev => moveTip(ev));
+  }
+}
+function hover(p, ev){
+  gHov.innerHTML = ''; const tip = $('tip');
+  if (!p){ tip.style.display = 'none'; return; }
+  for (const s of p.shapes) shapeEls(s, s.k === 'line' ? 'hovl' : 'hov', gHov, 6);
+  const n = (D.byPlace[p.id] || []).length;
+  tip.textContent = p.name + (n ? ` · ${n} Pokémon` : '');
+  tip.style.display = 'block'; moveTip(ev);
+}
+function moveTip(ev){ const r = wrap.getBoundingClientRect(), t = $('tip'); t.style.left = (ev.clientX - r.left + 14) + 'px'; t.style.top = (ev.clientY - r.top + 14) + 'px'; }
+function drawNames(){
+  gNames.innerHTML = '';
+  if (!showNames) return;
+  for (const p of D.places){ const [x,y] = center(p); const t = el('text', {x, y, class:'nm', 'text-anchor':'middle'}, gNames); t.textContent = p.name; }
+}
+function highlight(a, b, isPlace){
+  gDim.innerHTML = ''; gHl.innerHTML = '';
+  const all = [...a.map(id => [id,'a']), ...b.filter(id => !a.includes(id)).map(id => [id,'b'])];
+  $('key').classList.toggle('show', !isPlace && all.length > 0);
+  if (!all.length) return null;
+  el('rect', {x:-2000, y:-2000, width:6000, height:6000, class:'dim'}, gDim);
+  let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+  for (const [id, c] of all){
+    const p = P[id]; if (!p) continue;
+    const g = el('g', {class:'hl ' + (isPlace ? 'sel' : c)}, gHl);
+    for (const s of p.shapes){
+      shapeEls(s, 'o', g, 7); shapeEls(s, 'i', g, 7);
+      const pts = s.k === 'line' ? s.pts : [[s.x - s.r, s.y - s.r], [s.x + s.r, s.y + s.r]];
+      for (const [x, y] of pts){ x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
+    }
+  }
+  const cx = (x0 + x1)/2, cy = (y0 + y1)/2, w = Math.max(x1 - x0 + 120, 760), hh = Math.max(y1 - y0 + 120, 500);
+  return [cx - w/2, cy - hh/2, cx + w/2, cy + hh/2];
+}
+
+/* ---------- data helpers ---------- */
+function ancestors(m){
+  const out = []; let cur = m, guard = 0;
+  while (cur && cur.pre && guard++ < 4){ const p = M[cur.pre]; if (!p) break; out.push(p); cur = p; }
+  return out;
+}
+function spotBtn(s, cls){
+  const p = P[s.p]; if (!p) return '';
+  const g = s.g ? ` <span class="g" title="The guide says “${esc(titleCase(s.g))}”. Matched to ${esc(p.name)} by context.">≈</span>` : '';
+  return `<button class="spot ${cls||''}" data-go="place-${esc(p.id)}"><span class="k">${esc(KIND[s.k] || s.k)}</span>${esc(p.name)}${g}</button>`;
+}
+const offBtn = n => `<span class="spot off"><span class="k">Not on map</span>${esc(n)}</span>`;
+function whereText(m){
+  if (m.spots.length) return [...new Set(m.spots.map(s => P[s.p].name))].join(', ');
+  const anc = ancestors(m).find(a => a.spots.length);
+  if (anc) return 'Evolve ' + anc.name;
+  if (m.parent && M[m.parent]) return 'Breed ' + M[m.parent].name;
+  return m.unplaced.length ? m.unplaced.join(', ') : '';
+}
+
+/* ---------- detail views ---------- */
+function showMon(m){
+  const anc = ancestors(m), A = m.spots.map(s => s.p), B = [];
+  let h = `<button class="x" data-go="" aria-label="Close">×</button>
+    <div class="kick">#${String(m.n).padStart(3,'0')} · ${m.gen === 'Fakemon' ? 'New Fakemon' : 'Gen ' + m.gen}</div>
+    <h2>${esc(m.name)}</h2>
+    <p class="how">${esc(m.how)}</p>`;
+  if (m.note) h += `<p class="note">Legendary guide: ${esc(m.note)}</p>`;
+  if (m.spots.length || m.unplaced.length){
+    h += `<h3>Where to find it</h3><div class="spots">${m.spots.map(s => spotBtn(s)).join('')}${m.unplaced.map(offBtn).join('')}</div>`;
+  }
+  const chain = [];
+  for (const a of anc){
+    if (!a.spots.length && !a.unplaced.length && !(a.parent && M[a.parent])) { chain.push(`<div class="row"><div class="lab">Evolves from <button data-go="pokemon-${a.n}">${esc(a.name)}</button>: ${esc(a.how)}</div></div>`); continue; }
+    a.spots.forEach(s => B.push(s.p));
+    chain.push(`<div class="row"><div class="lab">Evolves from <button data-go="pokemon-${a.n}">${esc(a.name)}</button>, found at:</div><div class="spots">${a.spots.map(s => spotBtn(s, 'b')).join('')}${a.unplaced.map(offBtn).join('')}</div></div>`);
+    if (a.spots.length) break;
+  }
+  const par = m.parent && M[m.parent];
+  if (par){
+    par.spots.forEach(s => B.push(s.p));
+    chain.push(`<div class="row"><div class="lab">Breed from <button data-go="pokemon-${par.n}">${esc(par.name)}</button>${par.spots.length ? ', found at:' : ': ' + esc(par.how)}</div>${par.spots.length ? `<div class="spots">${par.spots.map(s => spotBtn(s, 'b')).join('')}</div>` : ''}</div>`);
+  }
+  if (chain.length) h += `<h3>Other ways</h3><div class="chain">${chain.join('')}</div>`;
+  const ev = (kids[m.n] || []).map(k => M[k]);
+  if (ev.length) h += `<h3>Evolves into</h3><div class="mons">${ev.map(monChip).join('')}</div>`;
+  if (!m.spots.length && !B.length && !m.unplaced.length) h += `<p class="note">The guide gives no place on the map for this one.</p>`;
+  $('detail').innerHTML = h; $('detail').hidden = false;
+  const box = highlight(A, B, false);
+  if (box) fitBox(...box, 2.2);
+}
+const monChip = m => `<button class="mon" data-go="pokemon-${m.n}"><small>#${m.n}</small>${esc(m.name)}</button>`;
+function showPlace(p){
+  const here = D.byPlace[p.id] || [];
+  const groups = {};
+  for (const [n, k] of here) (groups[k] = groups[k] || []).push(M[n]);
+  const aka = p.aka.map(([a]) => titleCase(a)).filter(a => a.toLowerCase() !== p.name.toLowerCase());
+  let h = `<button class="x" data-go="" aria-label="Close">×</button>
+    <div class="kick">${esc(p.type || 'Place')}${aka.length ? ' · the guide also says ' + esc(aka.join(', ')) : ''}</div>
+    <h2>${esc(p.name)}</h2>`;
+  h += here.length ? `<p class="note">${here.length} Pokémon can be found here.</p>` : `<p class="note">The guide lists no Pokémon here.</p>`;
+  for (const k of ['wild','trade','fossil','event','evolve','breed']) if (groups[k])
+    h += `<h3>${esc({wild:'Catch in the wild',trade:'Trade',fossil:'Fossil',event:'Event, gift or reward',evolve:'Evolution item found here',breed:'Breeding'}[k])}</h3><div class="mons">${groups[k].map(monChip).join('')}</div>`;
+  const al = D.alpha.filter(a => a.place === p.id);
+  if (al.length) h += `<h3>Alpha nest</h3>` + al.map(a => `<p class="note"><b>${esc(a.type)}</b> type, ${esc(a.area)}${a.req ? ' · needs ' + esc(a.req) : ''}</p>`).join('');
+  $('detail').innerHTML = h; $('detail').hidden = false;
+  const box = highlight([p.id], [], true);
+  if (box) fitBox(...box, 2.4);
+}
+
+/* ---------- lists ---------- */
+function setTab(t){
+  tab = t;
+  for (const [id, v] of [['tab-mon','mon'],['tab-place','place'],['tab-alpha','alpha']]) $(id).setAttribute('aria-selected', String(v === t));
+  $('gens').hidden = $('meths').hidden = t !== 'mon';
+  $('q').placeholder = t === 'mon' ? 'Search Pokémon or number…' : t === 'place' ? 'Search places…' : 'Search alpha nests…';
+  renderList();
+}
+$('tab-mon').onclick = () => setTab('mon'); $('tab-place').onclick = () => setTab('place'); $('tab-alpha').onclick = () => setTab('alpha');
+function chips(){
+  const g = [['all','All gens'], ...[1,2,3,4,5,6,7,8,9].map(n => [String(n), 'Gen ' + n]), ['Fakemon','Fakemon']];
+  $('gens').innerHTML = g.map(([v, l]) => `<button data-gen="${v}" aria-pressed="${v === gen}">${l}</button>`).join('');
+  $('meths').innerHTML = METHODS.map(([v, l]) => `<button data-meth="${v}" aria-pressed="${v === meth}">${l}</button>`).join('');
+}
+$('gens').onclick = e => { const b = e.target.closest('button'); if (b){ gen = b.dataset.gen; chips(); renderList(); } };
+$('meths').onclick = e => { const b = e.target.closest('button'); if (b){ meth = b.dataset.meth; chips(); renderList(); } };
+$('q').addEventListener('input', renderList);
+
+function renderList(){
+  const q = $('q').value.trim().toLowerCase(), L = $('list');
+  if (tab === 'mon'){
+    const rows = D.pokemon.filter(m =>
+      (gen === 'all' || String(m.gen) === gen) && (meth === 'all' || m.tags.includes(meth)) &&
+      (!q || m.name.toLowerCase().includes(q) || String(m.n) === q.replace(/^#?0*/, '')));
+    $('count').textContent = `${rows.length} of ${D.pokemon.length} Pokémon`;
+    L.innerHTML = rows.map(m => { const w = whereText(m);
+      return `<button class="row1${sel === 'pokemon-' + m.n ? ' on' : ''}" data-go="pokemon-${m.n}"><span class="no">#${String(m.n).padStart(3,'0')}</span><span class="nm1">${esc(m.name)}</span><span class="where${w ? '' : ' none'}">${esc(w || 'no place given')}</span></button>`; }).join('') + foot();
+  } else if (tab === 'place'){
+    const types = ['City','Town','Route','Cave','Forest','Island','Lake / Sea','Building / Landmark','Other'];
+    const match = p => !q || p.name.toLowerCase().includes(q) || p.aka.some(([a]) => a.includes(q));
+    const ps = D.places.filter(match);
+    let h = '';
+    for (const t of types){
+      const g = ps.filter(p => (p.type || 'Other') === t || (t === 'Other' && !types.includes(p.type)));
+      if (!g.length) continue;
+      g.sort((a, b) => a.name.localeCompare(b.name, undefined, {numeric:true}));
+      h += `<div class="sect">${esc({City:'Cities',Town:'Towns',Route:'Routes',Cave:'Caves',Forest:'Forests',Island:'Islands','Lake / Sea':'Water','Building / Landmark':'Landmarks',Other:'Other'}[t])}</div>` +
+        g.map(p => `<button class="row1${sel === 'place-' + p.id ? ' on' : ''}" data-go="place-${esc(p.id)}"><span class="nm1">${esc(p.name)}</span><span class="where">${(D.byPlace[p.id] || []).length} Pokémon</span></button>`).join('');
+    }
+    const un = D.unplaced.filter(([n]) => !q || n.toLowerCase().includes(q));
+    if (un.length){
+      h += `<div class="sect">In the guide but not on the map yet</div>` + un.map(([n]) => {
+        const ms = D.pokemon.filter(m => m.unplaced.includes(n));
+        return `<div style="padding:8px 14px;border-bottom:1px solid var(--line)"><div style="font-weight:600">${esc(n)}</div><div class="mons" style="margin-top:5px">${ms.map(monChip).join('')}</div></div>`; }).join('');
+    }
+    $('count').textContent = `${ps.length} places on the map`;
+    L.innerHTML = h + foot();
+  } else {
+    const al = D.alpha.filter(a => !q || (a.type + ' ' + a.where).toLowerCase().includes(q));
+    $('count').textContent = `${al.length} alpha nests`;
+    L.innerHTML = al.map(a => `<button class="row1" ${a.place ? `data-go="place-${esc(a.place)}"` : ''}><span class="no">${esc(a.type)}</span><span class="nm1">${esc(a.where)}<br><small style="font-weight:400;color:var(--muted)">${esc(a.area)}${a.req ? ' · needs ' + esc(a.req) : ''}</small></span><span class="where">${a.place ? 'Show' : 'Not on map'}</span></button>`).join('') + foot();
+  }
+}
+const foot = () => `<div class="foot">Locations come from the Pokémon Z location guides on pokemonzfangame.com; positions come from the in-game Town Map. The guide often uses the Spanish Kalos names (Luminalia = Lumiose, Novarte = Santalune). Places marked <b>≈</b> were matched by context and may be wrong.</div>`;
+
+/* ---------- routing ---------- */
+function go(h){ if (location.hash.slice(1) === h) route(); else if (h) location.hash = h; else { history.replaceState(null, '', location.pathname + location.search); route(); } }
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-go]'); if (!b || wrap.contains(b)) return;
+  go(b.dataset.go);
+});
+function route(){
+  const h = location.hash.slice(1);
+  let m;
+  if ((m = h.match(/^pokemon-(\d+)$/)) && M[m[1]]){ sel = h; if (tab !== 'mon') setTab('mon'); showMon(M[m[1]]); }
+  else if ((m = h.match(/^place-([a-z0-9-]+)$/)) && P[m[1]]){ sel = h; showPlace(P[m[1]]); }
+  else { sel = null; $('detail').hidden = true; highlight([], [], false); }
+  renderList();
+  if (sel) $('scroll').scrollTop = 0;
+}
+window.addEventListener('hashchange', route);
+
+/* ---------- start ---------- */
+addEventListener('claude:export', e => e.detail.setRows('#list', D.pokemon.map(m => ({'No.': m.n, 'Pokémon': m.name, 'Generation': m.gen, 'How to get': m.how, 'Places on map': m.spots.map(s => P[s.p].name).join(', '), 'Not on map': m.unplaced.join(', ')}))));
+fetch('data.json').then(r => r.json()).then(d => {
+  D = d; D.byPlace = {};
+  for (const p of D.places) P[p.id] = p;
+  for (const m of D.pokemon){
+    M[m.n] = m;
+    if (m.pre) (kids[m.pre] = kids[m.pre] || []).push(m.n);
+    for (const s of m.spots) (D.byPlace[s.p] = D.byPlace[s.p] || []).push([m.n, s.k]);
+  }
+  buildOverlay(); chips(); fitAll(); route();
+}).catch(() => { $('list').innerHTML = '<div class="foot">The Pokémon data could not be loaded. Try reloading the page.</div>'; });
+new ResizeObserver(() => { if (!sel) fitAll(); }).observe(wrap);
+}
+</script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+</body>
+</html>
